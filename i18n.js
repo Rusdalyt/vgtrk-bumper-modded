@@ -19,6 +19,8 @@ const interfaceStrings = {
     content: 'Содержание',
     reset: 'Сбросить',
     titleLabel: 'Текст синей плашки',
+    bottomTextLabel: 'Текст снизу',        // ru
+bottomTextLabel: 'Bottom text',         // en
     emblem: 'Векторная эмблема',
     customSvg: 'Свой SVG',
     uploadSvg: 'Загрузить свой SVG',
