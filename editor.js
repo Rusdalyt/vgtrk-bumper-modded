@@ -8,6 +8,7 @@ const defaults = Object.freeze({
   title: 'РОССИЯ', logo: 'rtr-cyr', customSvg: '',
   blue: '#0054d8', red: '#ce0820', textColor: '#ffffff', markColor: '#ffffff',
   backgroundColor: '#101e38', lightColor: '#437aff', sound: true,
+  bottomText: '',
 });
 const colorKeys = ['blue', 'red', 'textColor', 'markColor', 'backgroundColor', 'lightColor'];
 const colorPattern = /^#[0-9a-f]{6}$/i;
@@ -20,6 +21,34 @@ const wordmark = element('wordmark');
 const projected = [element('projectedA'), element('projectedB')];
 const cube = element('cube');
 const cubeVolume = element('cubeVolume');
+// Слой для нижнего текста (fade-in снизу)
+const bottomTextLayer = (() => {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = [
+    'position:absolute',
+    'left:0',
+    'right:0',
+    'bottom:32px',
+    'padding:0 24px',
+    'text-align:center',
+    "font-family:'Russia','Arial',sans-serif",
+    'font-weight:700',
+    'font-size:20px',
+    'line-height:1.25',
+    'letter-spacing:.522px',
+    'color:var(--text,#fff)',
+    'white-space:pre-wrap',
+    'word-wrap:break-word',
+    'pointer-events:none',
+    'opacity:0',
+    'will-change:transform,opacity',
+    'z-index:5',
+    'text-shadow:0 1px 6px rgba(0,0,0,.35)',
+  ].join(';');
+  stage.appendChild(el);
+  return el;
+})();
 const exporting = new URLSearchParams(location.search).has('export');
 let current = {...defaults};
 let frame = 0;
@@ -278,6 +307,19 @@ function renderFrame(index) {
     stage.style.setProperty('--word-offset', `${typeOffset}px`);
   }
   drawLogoLights(frame);
+
+  // Анимация нижнего текста: fade-in + подъём снизу
+  {
+    const startFrame = 55;   // кадр начала появления
+    const duration   = 35;   // длительность в кадрах
+    const phase = current.bottomText
+      ? Math.max(0, Math.min(1, (frame - startFrame) / duration))
+      : 0;
+    const eased = 1 - Math.pow(1 - phase, 3); // ease-out cubic
+    bottomTextLayer.style.opacity   = eased;
+    bottomTextLayer.style.transform = `translateY(${(1 - eased) * 40}px)`;
+  }
+
   element('position').value = frame;
   element('time').value = uiSeconds(frame / fps);
 }
@@ -322,6 +364,10 @@ function validate(input) {
   if (input.customSvg) next.customSvg = checkSvg(input.customSvg);
   if (next.logo === 'custom' && !next.customSvg) throw new InterfaceError('missingSvg');
   if (typeof input.sound === 'boolean') next.sound = input.sound;
+  if (input.bottomText != null) {
+    if (typeof input.bottomText !== 'string') throw new InterfaceError('invalidSettings');
+    next.bottomText = input.bottomText.slice(0, 200);
+  }
   return next;
 }
 
@@ -371,6 +417,7 @@ function updateAppearance() {
   element('backgroundTint').style.background = current.backgroundColor;
   element('backgroundTint').style.opacity = current.backgroundColor === defaults.backgroundColor ? 0 : .82;
   wordmark.textContent = current.title;
+  bottomTextLayer.textContent = current.bottomText;
   wordmark.parentElement.classList.toggle('has-standard-wordmark', current.title === defaults.title);
   wordmark.style.transform = 'none';
   fitWordmark();
@@ -383,6 +430,8 @@ function updateAppearance() {
 function setSettings(props) {
   current = validate(props);
   for (const key of ['title', 'logo', ...colorKeys]) element(key).value = current[key];
+  const btInput = element('bottomText');
+  if (btInput) btInput.value = current.bottomText ?? '';
   element('sound').checked = current.sound;
   return updateAppearance();
 }
@@ -440,6 +489,13 @@ element('position').addEventListener('input', (event) => {
 for (const key of ['title', 'logo', ...colorKeys]) {
   element(key).addEventListener('input', (event) => {
     current[key] = event.currentTarget.value;
+    updateAppearance();
+  });
+}
+const bottomTextInput = element('bottomText');
+if (bottomTextInput) {
+  bottomTextInput.addEventListener('input', (event) => {
+    current.bottomText = event.currentTarget.value;
     updateAppearance();
   });
 }
